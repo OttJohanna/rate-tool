@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>R&D Rate Calculator</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      padding: 20px;
+      max-width: 800px;
+      margin: auto;
+    }
+    h2 { margin-top: 0; }
+    .section { margin-bottom: 20px; }
+    .slider-container { margin: 10px 0; }
+    label { display: block; font-weight: bold; }
+    input[type=range] { width: 100%; }
+    .output {
+      background: #f5f5f5;
+      padding: 15px;
+      border-radius: 8px;
+      margin-top: 15px;
+    }
+    .small { font-size: 0.9em; color: #555; }
+    select, input { padding: 5px; }
+  </style>
+</head>
+<body>
+
+<h2>R&D Rate Calculator</h2>
+
+<div class="section">
+  <label>Role</label>
+  <select id="role" onchange="setDefaults()">
+    <option value="aaron">Systems Lead (Aaron)</option>
+    <option value="mark">Optical Lead (Mark)</option>
+    <option value="postdoc">Postdoc (Durham)</option>
+    <option value="pi">PI Oversight (Durham)</option>
+  </select>
+</div>
+
+<div class="section">
+  <label>Scenario</label>
+  <select onchange="setScenario(this.value)">
+    <option value="central">Central</option>
+    <option value="conservative">Conservative</option>
+    <option value="premium">Scarcity / Premium</option>
+  </select>
+</div>
+
+<div class="section slider-container">
+  <label>Salary Percentile: <span id="salaryVal"></span></label>
+  <input type="range" id="salary" min="10" max="90" value="60" oninput="update()">
+</div>
+
+<div class="section slider-container">
+  <label>On-Costs %: <span id="oncostVal"></span></label>
+  <input type="range" id="oncost" min="20" max="35" value="27" oninput="update()">
+</div>
+
+<div class="section slider-container">
+  <label>Overhead / FEC %: <span id="overheadVal"></span></label>
+  <input type="range" id="overhead" min="10" max="120" value="40" oninput="update()">
+</div>
+
+<div class="section slider-container">
+  <label>Billable Hours / Year: <span id="hoursVal"></span></label>
+  <input type="range" id="hours" min="1400" max="1800" value="1600" step="50" oninput="update()">
+</div>
+
+<div class="output">
+  <div><b>Base Salary:</b> £<span id="salaryOut"></span></div>
+  <div><b>Loaded Cost:</b> £<span id="loaded"></span></div>
+  <div><b>Hourly Rate:</b> £<span id="hourly"></span></div>
+  <div><b>Day Rate:</b> £<span id="day"></span></div>
+</div>
+
+<div class="output small">
+  <div><b>Market Check:</b></div>
+  <div id="market"></div>
+</div>
+
+<script>
+const roles = {
+  aaron: {low:70000, mid:85000, high:105000, marketLow:600, marketHigh:800},
+  mark: {low:60000, mid:72000, high:90000, marketLow:550, marketHigh:700},
+  postdoc: {low:35000, mid:40000, high:45000, marketLow:250, marketHigh:350},
+  pi: {low:60000, mid:75000, high:95000, marketLow:400, marketHigh:550}
+};
+
+function interp(p, low, mid, high){
+  if(p <= 50){
+    return low + (mid - low)*(p/50);
+  } else {
+    return mid + (high - mid)*((p-50)/40);
+  }
+}
+
+function setDefaults(){
+  update();
+}
+
+function setScenario(s){
+  if(s === "conservative"){
+    salary.value = 40;
+    oncost.value = 25;
+    overhead.value = 30;
+  }
+  if(s === "central"){
+    salary.value = 60;
+    oncost.value = 27;
+    overhead.value = 40;
+  }
+  if(s === "premium"){
+    salary.value = 75;
+    oncost.value = 30;
+    overhead.value = 60;
+  }
+  update();
+}
+
+function update(){
+  let role = roles[document.getElementById("role").value];
+  let p = parseInt(salary.value);
+  let on = parseInt(oncost.value)/100;
+  let oh = parseInt(overhead.value)/100;
+  let hrs = parseInt(hours.value);
+
+  let sal = interp(p, role.low, role.mid, role.high);
+  let loaded = sal * (1+on) * (1+oh);
+  let hourly = loaded / hrs;
+  let day = hourly * 8;
+
+  salaryVal.innerText = p + "th percentile";
+  oncostVal.innerText = (on*100).toFixed(0) + "%";
+  overheadVal.innerText = (oh*100).toFixed(0) + "%";
+  hoursVal.innerText = hrs;
+
+  salaryOut.innerText = Math.round(sal);
+  loaded.innerText = Math.round(loaded);
+  hourly.innerText = Math.round(hourly);
+  day.innerText = Math.round(day);
+
+  let pos = "";
+  if(day < role.marketLow) pos = "Below market";
+  else if(day > role.marketHigh) pos = "Above market";
+  else pos = "Within market range";
+
+  market.innerText = 
+    "Benchmark: £" + role.marketLow + "–" + role.marketHigh + "/day → " + pos;
+}
+
+update();
+</script>
+
+</body>
+</html>
